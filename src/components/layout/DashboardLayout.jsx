@@ -122,7 +122,7 @@ export default function DashboardLayout() {
       <TopNavBar onMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)} />
       <div className="flex min-h-screen pt-20 md:pt-0">
         <SideNavBar isOpen={isMobileMenuOpen} closeMenu={() => setIsMobileMenuOpen(false)} />
-        <main className="flex-1 md:mr-64 p-4 md:p-6 lg:p-12 w-full max-w-[1400px] mx-auto overflow-x-hidden relative z-10">
+        <main className="flex-1 md:mr-64 print:mr-0 print:p-0 print:max-w-none p-4 md:p-6 lg:p-12 w-full max-w-[1400px] mx-auto overflow-x-hidden relative z-10">
           <Outlet />
         </main>
       </div>

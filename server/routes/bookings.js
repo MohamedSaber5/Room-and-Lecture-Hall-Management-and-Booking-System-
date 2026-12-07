@@ -5,7 +5,7 @@ import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
-// GET /api/bookings?roomId=&date=&userId=&status=&roomType=
+// GET /api/bookings?roomId=&date=&userId=&status=&roomType=&source=&college=&department=&group=&period=
 router.get('/', requireAuth, async (req, res) => {
   try {
     const db = getDB();
@@ -14,6 +14,9 @@ router.get('/', requireAuth, async (req, res) => {
     if (req.query.date) filter.date = req.query.date;
     if (req.query.userId) filter.userId = req.query.userId;
     if (req.query.roomType) filter.roomType = req.query.roomType;
+    if (req.query.source) filter.source = req.query.source;
+    if (req.query.group) filter.group = req.query.group;
+    if (req.query.period) filter.period = String(req.query.period);
     if (req.query.status) {
       const statuses = String(req.query.status).split(',').map(s => s.trim()).filter(Boolean);
       filter.status = statuses.length === 1 ? statuses[0] : { $in: statuses };
@@ -87,6 +90,20 @@ router.patch('/:id', requireAuth, async (req, res) => {
     res.json(toClient(updated));
   } catch (err) {
     console.error('PATCH /bookings/:id error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// DELETE /api/bookings/weekly-lectures — remove all bulk-scheduled weekly lectures
+router.delete('/weekly-lectures', requireAuth, async (req, res) => {
+  try {
+    const db = getDB();
+    const result = await db.collection('bookings').deleteMany({
+      $or: [{ source: 'weekly_lecture' }, { is16WeekFixed: true }],
+    });
+    res.json({ ok: true, deletedCount: result.deletedCount });
+  } catch (err) {
+    console.error('DELETE /bookings/weekly-lectures error:', err);
     res.status(500).json({ error: 'Internal server error' });
   }
 });

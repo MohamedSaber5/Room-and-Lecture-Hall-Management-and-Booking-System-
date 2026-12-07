@@ -29,7 +29,7 @@ export default function SideNavBar({ isOpen, closeMenu }) {
         ></div>
       )}
 
-      <aside className={`fixed md:flex flex-col h-screen overflow-y-auto scrollbar-hide w-64 right-0 top-0 border-l border-outline-variant/15 bg-background dark:bg-slate-950 text-primary dark:text-slate-100 font-['Tajawal'] font-medium text-md leading-relaxed z-50 p-6 text-right transform transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : 'translate-x-[100%] md:translate-x-0'}`}>
+      <aside className={`print:hidden fixed md:flex flex-col h-screen overflow-y-auto scrollbar-hide w-64 right-0 top-0 border-l border-outline-variant/15 bg-background dark:bg-slate-950 text-primary dark:text-slate-100 font-['Tajawal'] font-medium text-md leading-relaxed z-50 p-6 text-right transform transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : 'translate-x-[100%] md:translate-x-0'}`}>
         {/* Mobile Close Button */}
         <button className="md:hidden absolute top-4 left-4 p-2 text-on-surface-variant hover:bg-surface-container-highest rounded-full transition-colors" onClick={closeMenu}>
            <span className="material-symbols-outlined">close</span>
@@ -99,20 +99,27 @@ export default function SideNavBar({ isOpen, closeMenu }) {
               <span className="material-symbols-outlined ml-2" data-icon="search">search</span>
               <span>البحث المتقدم</span>
             </NavLink>
+            <NavLink to="/admin/schedule" className={getNavClass} onClick={closeMenu}>
+              <span className="material-symbols-outlined ml-2" data-icon="calendar_month">calendar_month</span>
+              <span>جدولة المحاضرات (Excel)</span>
+            </NavLink>
             {userRole === 'admin' && (
               <NavLink to="/admin/delegation" className={getNavClass} onClick={closeMenu}>
                 <span className="material-symbols-outlined ml-2" data-icon="manage_accounts">manage_accounts</span>
                 <span>الصلاحيات والتفويض</span>
               </NavLink>
             )}
-            <div className="flex items-center gap-3 text-on-surface dark:text-slate-400 px-4 py-3 hover:bg-surface-container-highest dark:hover:bg-slate-800 rounded-xl transition-colors hover:translate-x-[-4px] transition-transform duration-200 cursor-not-allowed opacity-50">
-              <span className="material-symbols-outlined ml-2" data-icon="settings">settings</span>
-              <span>الإعدادات</span>
-            </div>
           </>
         )}
 
-        {(userRole === 'admin' || userRole === 'temp_admin' || userRole === 'branch_manager') && (
+        {(userRole === 'admin' || userRole === 'temp_admin' || userRole === 'branch_manager' || userRole === 'secretary') && (
+          <NavLink to="/admin/group-schedule" className={getNavClass} onClick={closeMenu}>
+            <span className="material-symbols-outlined ml-2" data-icon="view_week">view_week</span>
+            <span>جدول الجروبات</span>
+          </NavLink>
+        )}
+
+        {userRole === 'branch_manager' && (
           <NavLink to="/admin/statistics" className={getNavClass} onClick={closeMenu}>
             <span className="material-symbols-outlined ml-2" data-icon="query_stats">query_stats</span>
             <span>الإحصائيات والتقارير</span>

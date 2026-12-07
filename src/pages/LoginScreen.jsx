@@ -72,9 +72,13 @@ export default function LoginScreen() {
 
   return (
     <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-primary text-on-surface">
-      <div className="absolute inset-0 z-0">
-        <div className="absolute inset-0 bg-gradient-to-br from-primary/90 to-primary-container/80 z-10 mix-blend-multiply"></div>
-        <div className="absolute inset-0 bg-primary opacity-60"></div>
+      <div className="absolute inset-0 z-0 overflow-hidden">
+        <img
+          src="/login_bg.jpg"
+          alt="AAST Campus"
+          className="w-full h-full object-cover object-center scale-105 blur-[6px]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-l from-[#001e40]/80 via-[#001e40]/45 to-[#001e40]/20"></div>
       </div>
 
       <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-primary rounded-full blur-[120px] opacity-30 z-0 pointer-events-none"></div>

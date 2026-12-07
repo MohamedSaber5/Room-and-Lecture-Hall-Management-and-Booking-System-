@@ -240,6 +240,13 @@
     size: A4 portrait;
     margin: 1.5cm;
   }
+  @page landscape-page {
+    size: A4 landscape;
+    margin: 1cm;
+  }
+  .print-landscape {
+    page: landscape-page;
+  }
   body * {
     visibility: hidden;
   }
@@ -255,5 +262,7 @@
     top: 0;
     width: 100%;
     display: block !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

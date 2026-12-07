@@ -200,7 +200,7 @@ export default function BookingStep1BasicInfo({
           ) : (
             <div className="relative">
               <select 
-                className="w-full bg-surface-container-high border-none rounded-xl px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary appearance-none cursor-pointer"
+                className="w-full bg-surface-container-high bg-none border-none rounded-xl pr-4 pl-10 py-3 text-on-surface focus:ring-2 focus:ring-primary appearance-none cursor-pointer"
                 value={formData.timeFrom ? currentSlots.findIndex(s => s.from === formData.timeFrom && s.to === formData.timeTo) : ""}
                 onChange={(e) => {
                   if (e.target.value === "") {
@@ -229,7 +229,11 @@ export default function BookingStep1BasicInfo({
           {isLeadTimeError && (
             <p className="text-xs text-error font-bold mt-1 px-1 flex items-center gap-1 animate-pulse">
               <span className="material-symbols-outlined text-sm">warning</span> 
-              عفواً، يجب أن يكون الحجز قبل الموعد بـ {userRole === 'secretary' ? '48' : '24'} ساعة على الأقل.
+              {userRole === 'secretary'
+                ? 'عفواً، يجب أن يكون الحجز قبل الموعد بـ 48 ساعة على الأقل.'
+                : userRole === 'employee'
+                  ? 'عفواً، يجب أن يكون الحجز قبل الموعد بـ 24 ساعة على الأقل.'
+                  : 'عفواً، لا يمكن الحجز في تاريخ أو وقت قد مضى بالفعل.'}
             </p>
           )}
         </div>

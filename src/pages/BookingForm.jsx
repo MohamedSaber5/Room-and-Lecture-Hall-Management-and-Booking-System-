@@ -23,7 +23,10 @@ export default function BookingForm() {
     handleNext,
     handlePrev,
     handleSubmit,
-    canProceed
+    canProceed,
+    hasDraft,
+    saveDraft,
+    restoreDraft
   } = useBookingForm({ showAlert });
 
   return (
@@ -36,6 +39,28 @@ export default function BookingForm() {
             ملاحظة نظامية: {userRole === 'admin' ? 'يمكن حجز القاعات متعددة الأغراض فقط، وسيتم تحويل الطلب لمدير الفرع مباشرة.' : userRole === 'secretary' ? 'لا يمكن حجز موعد أقل من 48 ساعة ويُسمح فقط بالقاعات متعددة الأغراض.' : 'لا يمكن حجز موعد أقل من 24 ساعة من الآن.'}
           </p>
         )}
+
+        {/* Memento & Prototype Quick Actions Bar */}
+        <div className="flex flex-wrap items-center gap-2.5 mt-4">
+          <button
+            type="button"
+            onClick={saveDraft}
+            className="px-4 py-2 rounded-xl bg-surface-container-lowest border border-surface-container-high text-primary font-bold text-xs hover:bg-primary/5 transition-colors flex items-center gap-1.5 shadow-sm"
+          >
+            <span className="material-symbols-outlined text-base">bookmark_add</span>
+            حفظ كمسودة
+          </button>
+          {hasDraft && (
+            <button
+              type="button"
+              onClick={restoreDraft}
+              className="px-4 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 font-bold text-xs hover:bg-amber-100 transition-colors flex items-center gap-1.5 shadow-sm"
+            >
+              <span className="material-symbols-outlined text-base">restore</span>
+              استرجاع المسودة المحفوظة
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Stepper UI */}
@@ -90,7 +115,7 @@ export default function BookingForm() {
           )}
 
           {step === 3 && (
-            <BookingStep3Requirements formData={formData} handleChange={handleChange} />
+            <BookingStep3Requirements formData={formData} handleChange={handleChange} userRole={userRole} />
           )}
 
           <div className="mt-10 pt-6 border-t border-surface-container-high flex justify-between items-center">

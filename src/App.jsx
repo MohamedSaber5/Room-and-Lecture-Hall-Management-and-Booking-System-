@@ -15,6 +15,8 @@ import BranchManagerDashboard from './pages/BranchManagerDashboard';
 import AdminStatistics from './pages/AdminStatistics';
 import AdminDelegation from './pages/AdminDelegation';
 import BranchManagerLogs from './pages/BranchManagerLogs';
+import LectureScheduling from './pages/LectureScheduling';
+import GroupSchedule from './pages/GroupSchedule';
 import { AuthProvider } from './contexts/AuthContext';
 import { PopupProvider } from './contexts/PopupContext';
 import RoleRouteGuard from './components/auth/RoleRouteGuard';
@@ -55,8 +57,18 @@ function App() {
                   <AdvancedRoomSearch />
                 </RoleRouteGuard>
               } />
+              <Route path="/admin/schedule" element={
+                <RoleRouteGuard allowedRoles={['admin', 'temp_admin']}>
+                  <LectureScheduling />
+                </RoleRouteGuard>
+              } />
+              <Route path="/admin/group-schedule" element={
+                <RoleRouteGuard allowedRoles={['admin', 'temp_admin', 'branch_manager', 'secretary']}>
+                  <GroupSchedule />
+                </RoleRouteGuard>
+              } />
               <Route path="/admin/statistics" element={
-                <RoleRouteGuard allowedRoles={['admin', 'temp_admin', 'branch_manager']}>
+                <RoleRouteGuard allowedRoles={['branch_manager']}>
                   <AdminStatistics />
                 </RoleRouteGuard>
               } />

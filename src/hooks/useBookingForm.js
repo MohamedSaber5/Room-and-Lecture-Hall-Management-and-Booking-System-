@@ -65,11 +65,43 @@ export function useBookingForm({ showAlert } = {}) {
     reqMicQty: 1,
     reqLaptop: false,
     reqVideoConf: false,
+    reqProjector: false,
+    reqCatering: false,
     reqOther: false, // NEW
     reqOtherDetails: '', // NEW
+    isUrgent: false,
     isHolidayEvent: prefill.isHolidayEvent || false,
     isOfficialOccasion: prefill.isOfficialOccasion || false
   });
+
+  const draftKey = currentUser?.uid ? `aast_booking_draft_${currentUser.uid}` : 'aast_booking_draft';
+  const [hasDraft, setHasDraft] = useState(() => !!localStorage.getItem(draftKey));
+
+  // Memento Pattern: Save & Restore Form Draft
+  const saveDraft = () => {
+    try {
+      localStorage.setItem(draftKey, JSON.stringify({ formData, step, savedAt: new Date().toISOString() }));
+      setHasDraft(true);
+      _showAlert('تم حفظ مسودة الطلب بنجاح، يمكنك استرجاعها في أي وقت', 'success');
+    } catch (e) {
+      console.error(e);
+      _showAlert('تعذر حفظ المسودة', 'error');
+    }
+  };
+
+  const restoreDraft = () => {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return _showAlert('لا توجد مسودة محفوظة', 'info');
+      const parsed = JSON.parse(raw);
+      if (parsed.formData) setFormData(prev => ({ ...prev, ...parsed.formData }));
+      if (parsed.step) setStep(parsed.step);
+      _showAlert('تم استرجاع المسودة المحفوظة بنجاح', 'success');
+    } catch (e) {
+      console.error(e);
+      _showAlert('تعذر استرجاع المسودة', 'error');
+    }
+  };
 
   const [isRamadanMode, setIsRamadanMode] = useState(false);
   const [isLeadTimeError, setIsLeadTimeError] = useState(false);
@@ -125,42 +157,40 @@ export function useBookingForm({ showAlert } = {}) {
     return () => settingsUnsubscribe();
   }, [userRole]);
 
-  // Validation logic logic centralized
+  // Validation logic centralized (always reactive to date, timeFrom, and userRole)
   const checkLeadTimeError = useCallback((dateStr, timeFromStr) => {
      if (!dateStr || !timeFromStr) return false;
-     
-     const selectedDate = new Date(dateStr);
+
+     const [y, m, d] = dateStr.split('-').map(Number);
+     const [hours, minutes] = timeFromStr.split(':').map(Number);
+     if (!y || !m || !d || isNaN(hours)) return false;
+
+     const selectedDate = new Date(y, m - 1, d, hours, minutes || 0, 0);
      const now = new Date();
-     
-     // Incorporate the exact time selected to be precise
-     const [hours, minutes] = timeFromStr.split(':');
-     selectedDate.setHours(parseInt(hours, 10), parseInt(minutes || '0', 10));
-     
-     const diffHours = (selectedDate - now) / (1000 * 60 * 60);
-     
+
+     const diffHours = (selectedDate.getTime() - now.getTime()) / (1000 * 60 * 60);
+
      if (userRole === 'employee') {
         return diffHours < 24;
      } else if (userRole === 'secretary') {
         return diffHours < 48;
      }
-     return false;
+     // Admin, temp_admin, and branch_manager can book same-day/urgent,
+     // but NEVER in a date/time that has already passed
+     return diffHours <= 0;
   }, [userRole]);
+
+  useEffect(() => {
+    setIsLeadTimeError(checkLeadTimeError(formData.date, formData.timeFrom));
+  }, [formData.date, formData.timeFrom, checkLeadTimeError]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
     
-    setFormData(prev => {
-      const nextData = {
-        ...prev,
-        [name]: type === 'checkbox' ? checked : value
-      };
-
-      if (name === 'date' || name === 'timeFrom') {
-         // Auto-check lead time error
-         setIsLeadTimeError(checkLeadTimeError(nextData.date, nextData.timeFrom));
-      }
-      return nextData;
-    });
+    setFormData(prev => ({
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value
+    }));
   };
 
   const currentSlots = isRamadanMode ? RAMADAN_SLOTS : REGULAR_SLOTS;
@@ -241,8 +271,12 @@ export function useBookingForm({ showAlert } = {}) {
         reqMicQty: formData.reqMicQty,
         reqLaptop: formData.reqLaptop,
         reqVideoConf: formData.reqVideoConf,
+        reqProjector: formData.reqProjector,
+        reqCatering: formData.reqCatering,
         reqOther: formData.reqOther,
         reqOtherDetails: formData.reqOtherDetails,
+        isUrgent: formData.isUrgent,
+        priority: formData.isUrgent ? 'urgent' : 'normal',
         userId: currentUser.uid,
         userName: currentUser.displayName || 'مستخدم',
         userRole: userRole,
@@ -261,6 +295,8 @@ export function useBookingForm({ showAlert } = {}) {
          emitDataChange('audit_logs');
       }
 
+      localStorage.removeItem(draftKey);
+      setHasDraft(false);
       _showAlert('تم إرسال الطلب بنجاح وهو الآن بانتظار الموافقة', 'success');
       navigate('/dashboard');
     } catch (error) {
@@ -286,6 +322,9 @@ export function useBookingForm({ showAlert } = {}) {
     handleNext,
     handlePrev,
     handleSubmit,
-    canProceed
+    canProceed,
+    hasDraft,
+    saveDraft,
+    restoreDraft
   };
 }
