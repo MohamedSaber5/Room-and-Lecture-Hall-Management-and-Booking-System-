@@ -1,15 +1,6 @@
 import { useState, useEffect } from 'react';
-import { db } from '../firebase';
+import { api, emitDataChange, subscribeResource } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
-import { 
-  collection, 
-  query, 
-  where, 
-  onSnapshot, 
-  orderBy, 
-  doc, 
-  updateDoc 
-} from 'firebase/firestore';
 
 export default function NotificationsPage() {
   const { currentUser } = useAuth();
@@ -19,43 +10,40 @@ export default function NotificationsPage() {
   useEffect(() => {
     if (!currentUser) return;
 
-    const q = query(
-      collection(db, 'notifications'),
-      where('userId', '==', currentUser.uid)
+    const unsubscribe = subscribeResource(
+      'notifications',
+      () => api.get(`/notifications?userId=${encodeURIComponent(currentUser.uid)}`),
+      (data) => {
+        const sorted = [...data].sort((a, b) => {
+          const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+          const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+          return timeB - timeA;
+        });
+        setNotifications(sorted.map((n) => ({ ...n, read: Boolean(n.read ?? n.isRead) })));
+        setLoading(false);
+      },
+      8000
     );
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
-      
-      data.sort((a, b) => {
-        const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
-        const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
-        return timeB - timeA;
-      });
-      
-      setNotifications(data);
-      setLoading(false);
-    });
 
     return () => unsubscribe();
   }, [currentUser]);
 
   const markAsRead = async (id) => {
     try {
-      const docRef = doc(db, 'notifications', id);
-      await updateDoc(docRef, { read: true });
+      await api.patch(`/notifications/${encodeURIComponent(id)}`, { read: true, isRead: true });
+      emitDataChange('notifications');
     } catch (err) {
       console.error(err);
     }
   };
 
   const markAllRead = async () => {
-    const unread = notifications.filter(n => !n.read);
-    const promises = unread.map(n => updateDoc(doc(db, 'notifications', n.id), { read: true }));
-    await Promise.all(promises);
+    try {
+      await api.patch('/notifications/mark-all-read', { userId: currentUser?.uid });
+      emitDataChange('notifications');
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   return (
@@ -94,7 +82,7 @@ export default function NotificationsPage() {
                   {notification.message}
                 </h3>
                 <span className="text-[10px] text-on-surface-variant font-medium opacity-60">
-                  {notification.createdAt?.toDate().toLocaleString('ar-EG')}
+                  {notification.createdAt ? new Date(notification.createdAt).toLocaleString('ar-EG') : ''}
                 </span>
               </div>
               <p className="text-on-surface-variant mt-1 text-sm leading-relaxed">

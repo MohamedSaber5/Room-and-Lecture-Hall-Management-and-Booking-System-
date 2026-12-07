@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { auth } from '../firebase';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { api } from '../services/api';
 import { usePopup } from '../contexts/PopupContext';
 
 export default function LoginScreen() {
@@ -14,14 +13,6 @@ export default function LoginScreen() {
   const { login, currentUser, userRole, loading } = useAuth();
   const { showAlert } = usePopup();
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-primary">
-        <div className="w-12 h-12 border-4 border-on-primary border-t-transparent rounded-full animate-spin"></div>
-      </div>
-    );
-  }
-
   // Auto-redirect if already logged in
   useEffect(() => {
     if (currentUser && userRole) {
@@ -30,6 +21,14 @@ export default function LoginScreen() {
       else navigate('/dashboard');
     }
   }, [currentUser, userRole, navigate]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-primary">
+        <div className="w-12 h-12 border-4 border-on-primary border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -60,23 +59,15 @@ export default function LoginScreen() {
 
   const handleSeedUsers = async () => {
     setIsLoading(true);
-    const testUsers = [
-      { email: 'admin@aast.edu', pass: 'aast1234' },
-      { email: 'manager@aast.edu', pass: 'aast1234' },
-      { email: 'employee@aast.edu', pass: 'aast1234' },
-      { email: 'secretary@aast.edu', pass: 'aast1234' }
-    ];
-
-    for (const u of testUsers) {
-      try {
-        await createUserWithEmailAndPassword(auth, u.email, u.pass);
-        console.log(`Created: ${u.email}`);
-      } catch (e) {
-        console.warn(`${u.email} already exists or failed:`, e.code);
-      }
+    try {
+      await api.post('/auth/seed', {});
+      showAlert('تمت تهيئة مستخدمي الاختبار بنجاح', 'info');
+    } catch (e) {
+      console.warn('Seed failed:', e);
+      showAlert('تعذر تهيئة المستخدمين', 'error');
+    } finally {
+      setIsLoading(false);
     }
-    showAlert('تمت تهيئة مستخدمي الاختبار بكلمة مرور: aast1234', 'info');
-    setIsLoading(false);
   };
 
   return (

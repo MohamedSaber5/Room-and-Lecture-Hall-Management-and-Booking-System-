@@ -2,8 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { roomService } from '../services/roomService';
 import { REGULAR_SLOTS, RAMADAN_SLOTS, getHourOptions } from '../hooks/useBookingForm';
 import { usePopup } from '../contexts/PopupContext';
-import { db } from '../firebase';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { api, subscribeResource } from '../services/api';
 import { formatTime } from '../utils/timeUtils';
 
 // --- Strategy Pattern & Factory for Search ---
@@ -68,9 +67,14 @@ export default function AdvancedRoomSearch() {
 
   useEffect(() => {
     const unsubscribeRooms = roomService.subscribeToRooms(setRooms);
-    const unsubscribeSettings = onSnapshot(doc(db, 'settings', 'system'), (snap) => {
-      if (snap.exists()) setIsRamadanMode(!!snap.data().isRamadanMode);
-    });
+    const unsubscribeSettings = subscribeResource(
+      'settings:system',
+      () => api.get('/settings/system'),
+      (data) => {
+        if (data) setIsRamadanMode(!!data.isRamadanMode);
+      },
+      15000
+    );
     return () => { unsubscribeRooms(); unsubscribeSettings(); };
   }, []);
 

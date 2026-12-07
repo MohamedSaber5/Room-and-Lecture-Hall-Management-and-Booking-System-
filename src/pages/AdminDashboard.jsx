@@ -1,20 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { db } from '../firebase';
-import { 
-  collection, 
-  query, 
-  onSnapshot, 
-  doc, 
-  orderBy,
-  writeBatch,
-  serverTimestamp,
-  where,
-  getDocs,
-  setDoc,
-  addDoc,
-  deleteDoc,
-  updateDoc
-} from 'firebase/firestore';
+import { api, emitDataChange, subscribeResource } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { usePopup } from '../contexts/PopupContext';
@@ -100,7 +85,8 @@ export default function AdminDashboard() {
   const toggleRamadanMode = async () => {
     try {
       const newMode = !isRamadanMode;
-      await setDoc(doc(db, 'settings', 'system'), { isRamadanMode: newMode }, { merge: true });
+      await api.patch('/settings/system', { isRamadanMode: newMode });
+      emitDataChange('settings:system');
       showAlert(newMode ? 'تم تفعيل وضع رمضان للنظام بالكامل' : 'تم العودة للمواعيد العادية', 'success');
     } catch (e) {
       console.error(e);
@@ -121,16 +107,15 @@ export default function AdminDashboard() {
     showConfirm(`سيتم الآن إنشاء 16 حجزاً ثابتاً متتالياً لقاعة ${fixedLectureData.roomId}. هل أنت متأكد؟`, async () => {
       try {
         setIsSyncing(true);
-        const batch = writeBatch(db);
         const startDateTime = new Date(fixedLectureData.startDate);
         const currentDay = startDateTime.getDay();
         const diff = fixedLectureData.dayOfWeek - currentDay;
         startDateTime.setDate(startDateTime.getDate() + diff);
+        const batchBookings = [];
         for (let i = 0; i < 16; i++) {
           const lectureDate = new Date(startDateTime.getTime() + (i * 7 * 24 * 60 * 60 * 1000));
           const formattedDate = lectureDate.toISOString().split('T')[0];
-          const newDocRef = doc(collection(db, 'bookings'));
-          batch.set(newDocRef, {
+          batchBookings.push({
             roomId: fixedLectureData.roomId,
             roomType: 'fixed',
             date: formattedDate,
@@ -141,12 +126,11 @@ export default function AdminDashboard() {
             userId: currentUser?.uid || 'admin',
             status: 'approved',
             is16WeekFixed: true,
-            weekNumber: i + 1,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp()
+            weekNumber: i + 1
           });
         }
-        await batch.commit();
+        await api.post('/bookings/batch', { bookings: batchBookings });
+        emitDataChange('bookings');
         setIsFixedLectureModalOpen(false);
         setFixedLectureData({ roomId: '', responsibleName: '', courseName: '', startDate: new Date().toISOString().split('T')[0], timeFrom: '08:00', timeTo: '10:00', dayOfWeek: 0 });
         showAlert('تم إدراج 16 أسبوعاً بنجاح!', 'success');
@@ -160,20 +144,30 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
-    const qBookings = query(collection(db, 'bookings'), orderBy('createdAt', 'desc'));
-    const unsubBookings = onSnapshot(qBookings, (snapshot) => {
-      const data = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-      setBookings(data);
-      setLoading(false);
-    });
-    const qRooms = query(collection(db, 'rooms'));
-    const unsubRooms = onSnapshot(qRooms, (snapshot) => {
-      setRoomsList(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
-    });
-    const unsubSettings = onSnapshot(doc(db, 'settings', 'system'), (docSnap) => {
-      if (docSnap.exists()) setIsRamadanMode(!!docSnap.data().isRamadanMode);
-      setIsSettingsLoading(false);
-    });
+    const unsubBookings = subscribeResource(
+      'bookings',
+      () => api.get('/bookings'),
+      (data) => {
+        setBookings(data);
+        setLoading(false);
+      },
+      10000
+    );
+    const unsubRooms = subscribeResource(
+      'rooms',
+      () => api.get('/rooms'),
+      (data) => setRoomsList(data),
+      15000
+    );
+    const unsubSettings = subscribeResource(
+      'settings:system',
+      () => api.get('/settings/system'),
+      (data) => {
+        if (data) setIsRamadanMode(!!data.isRamadanMode);
+        setIsSettingsLoading(false);
+      },
+      15000
+    );
     return () => { unsubBookings(); unsubRooms(); unsubSettings(); };
   }, []);
 

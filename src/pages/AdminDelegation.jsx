@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { db } from '../firebase';
-import { collection, query, getDocs, doc, setDoc, onSnapshot, addDoc, serverTimestamp } from 'firebase/firestore';
+import { api, emitDataChange, subscribeResource } from '../services/api';
 import { usePopup } from '../contexts/PopupContext';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -29,27 +28,28 @@ export default function AdminDelegation() {
   const { showPopup } = usePopup();
   const { currentUser, userData } = useAuth();
 
-  // Fetch employees and current delegations in real-time
+  // Fetch employees and current delegations
   useEffect(() => {
-    const usersRef = collection(db, 'users');
-    const unsubscribe = onSnapshot(usersRef, (qSnapshot) => {
-      const allEmployees = [];
-      const delegated = [];
-      
-      qSnapshot.forEach((doc) => {
-        const data = doc.data();
-        if (data.role === 'employee') {
-           allEmployees.push({ id: doc.id, ...data });
-        } else if (data.role === 'temp_admin' || data.role === 'secretary') {
-           delegated.push({ id: doc.id, ...data });
-        }
-      });
-      
-      setEmployees(allEmployees);
-      setActiveDelegations(delegated);
-    }, (error) => {
-      console.error("Error fetching users:", error);
-    });
+    const unsubscribe = subscribeResource(
+      'users',
+      () => api.get('/users'),
+      (usersList) => {
+        const allEmployees = [];
+        const delegated = [];
+
+        usersList.forEach((data) => {
+          if (data.role === 'employee') {
+            allEmployees.push(data);
+          } else if (data.role === 'temp_admin' || data.role === 'secretary') {
+            delegated.push(data);
+          }
+        });
+
+        setEmployees(allEmployees);
+        setActiveDelegations(delegated);
+      },
+      10000
+    );
 
     return () => unsubscribe();
   }, []);
@@ -127,20 +127,21 @@ export default function AdminDelegation() {
         payload.collegeName = collegeName;
       }
 
-      await setDoc(doc(db, "users", selectedEmployee.id), payload, { merge: true });
+      await api.patch(`/users/${encodeURIComponent(selectedEmployee.id)}`, payload);
+      emitDataChange('users');
       
       // Audit log
       if (currentUser) {
-         await addDoc(collection(db, 'audit_logs'), {
+         await api.post('/audit-logs', {
            actionBy: currentUser.email,
            actionByName: userData?.displayName || 'Admin',
            actionType: roleToGrant === 'temp_admin' ? 'DELEGATE_ADMIN' : 'ASSIGN_SECRETARY',
            details: roleToGrant === 'temp_admin' 
              ? `قام بمنح صلاحية مدير مؤقت للموظف ${selectedEmployee.displayName} حتى ${new Date(endDate).toLocaleString('ar-EG')}`
              : `قام بتعيين الموظف ${selectedEmployee.displayName} كسكرتير لجهة: ${collegeName}`,
-           targetUserId: selectedEmployee.employeeId,
-           timestamp: serverTimestamp()
+           targetUserId: selectedEmployee.employeeId
          });
+         emitDataChange('audit_logs');
       }
       
       showPopup("تم منح التفويض بنجاح", "success");
@@ -164,12 +165,13 @@ export default function AdminDelegation() {
     if (!window.confirm("هل أنت متأكد من سحب الصلاحيات من هذا الموظف؟")) return;
     
     try {
-      await setDoc(doc(db, "users", emp.id), {
+      await api.patch(`/users/${encodeURIComponent(emp.id)}`, {
         role: 'employee',
         tempAccessStart: null,
         tempAccessEnd: null,
         collegeName: null
-      }, { merge: true });
+      });
+      emitDataChange('users');
       
       showPopup("تم سحب الصلاحيات بنجاح", "success");
     } catch (error) {

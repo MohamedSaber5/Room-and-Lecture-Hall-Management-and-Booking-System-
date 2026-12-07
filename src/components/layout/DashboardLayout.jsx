@@ -5,8 +5,7 @@ import SideNavBar from './SideNavBar';
 import NotificationBell from './NotificationBell';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePopup } from '../../contexts/PopupContext';
-import { db } from '../../firebase';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { api, subscribeResource } from '../../services/api';
 
 export default function DashboardLayout() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -26,11 +25,14 @@ export default function DashboardLayout() {
   }, [userRole, showPopup]);
 
   useEffect(() => {
-    const unsub = onSnapshot(doc(db, 'settings', 'system'), (docSnap) => {
-      if (docSnap.exists()) {
-        setIsRamadanMode(!!docSnap.data().isRamadanMode);
-      }
-    });
+    const unsub = subscribeResource(
+      'settings:system',
+      () => api.get('/settings/system'),
+      (data) => {
+        if (data) setIsRamadanMode(!!data.isRamadanMode);
+      },
+      15000
+    );
     return () => unsub();
   }, []);
 

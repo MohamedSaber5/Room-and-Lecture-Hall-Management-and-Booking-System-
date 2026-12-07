@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
-import { db } from '../firebase';
-import { collection, query, onSnapshot, orderBy, getDocs } from 'firebase/firestore';
+import { api, subscribeResource } from '../services/api';
 
 export default function BranchManagerLogs() {
   const [auditLogs, setAuditLogs] = useState([]);
@@ -12,16 +11,15 @@ export default function BranchManagerLogs() {
     // Fetch users for mapping
     const fetchUsers = async () => {
       try {
-        const snap = await getDocs(collection(db, 'users'));
+        const usersList = await api.get('/users');
         const mapping = {};
-        snap.forEach(doc => {
-          const data = doc.data();
+        usersList.forEach(data => {
           if (data.employeeId) {
             mapping[data.employeeId.toString().toLowerCase()] = data;
             mapping[`${data.employeeId}@aast.edu`.toLowerCase()] = data;
           }
           if (data.email) mapping[data.email.toLowerCase()] = data;
-          mapping[doc.id] = data;
+          mapping[data.id] = data;
         });
         setUserMap(mapping);
       } catch (error) {
@@ -29,11 +27,12 @@ export default function BranchManagerLogs() {
       }
     };
     fetchUsers();
-    const qAudit = query(collection(db, 'audit_logs'), orderBy('timestamp', 'desc'));
-    const auditUnsubscribe = onSnapshot(qAudit, (snapshot) => {
-      const logs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setAuditLogs(logs);
-    });
+    const auditUnsubscribe = subscribeResource(
+      'audit_logs',
+      () => api.get('/audit-logs'),
+      (logs) => setAuditLogs(logs),
+      10000
+    );
 
     return () => {
       auditUnsubscribe();
@@ -113,10 +112,10 @@ export default function BranchManagerLogs() {
                 </div>
                 <div className="text-left">
                   <time className="text-sm font-bold text-gray-400 block">
-                    {log.timestamp ? new Date(log.timestamp.toDate()).toLocaleDateString('ar-EG') : 'الآن'}
+                    {log.timestamp ? new Date(log.timestamp).toLocaleDateString('ar-EG') : 'الآن'}
                   </time>
                   <time className="text-xs font-bold text-gray-400 block mt-1">
-                    {log.timestamp ? new Date(log.timestamp.toDate()).toLocaleTimeString('ar-EG') : ''}
+                    {log.timestamp ? new Date(log.timestamp).toLocaleTimeString('ar-EG') : ''}
                   </time>
                 </div>
               </div>

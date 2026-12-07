@@ -1,16 +1,5 @@
 import { useState, useEffect } from 'react';
-import { db } from '../firebase';
-import { 
-  collection, 
-  query, 
-  where,
-  getDocs,
-  addDoc,
-  onSnapshot, 
-  doc, 
-  updateDoc, 
-  serverTimestamp
-} from 'firebase/firestore';
+import { api, emitDataChange, subscribeResource } from '../services/api';
 import { useNavigate } from 'react-router-dom';
 import { usePopup } from '../contexts/PopupContext';
 import { REGULAR_SLOTS, RAMADAN_SLOTS } from '../hooks/useBookingForm';
@@ -45,37 +34,35 @@ export default function AdminRequests() {
 
   useEffect(() => {
     // Only fetch pending and awaiting manager final
-    const qBookings = query(
-      collection(db, 'bookings'), 
-      where('status', 'in', ['pending', 'awaiting_manager_final'])
+    const unsubBookings = subscribeResource(
+      'bookings',
+      () => api.get('/bookings?status=pending,awaiting_manager_final'),
+      (data) => {
+        const toMs = (v) => (v ? new Date(v).getTime() || 0 : 0);
+        const sorted = [...data].sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt));
+        setRequests(sorted);
+        setLoading(false);
+      },
+      8000
     );
-    const unsubBookings = onSnapshot(qBookings, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      // Sort in memory
-      const toMs = (v) => {
-        if (!v) return 0;
-        if (typeof v.toMillis === 'function') return v.toMillis();       // Firestore Timestamp
-        if (typeof v.toDate === 'function') return v.toDate().getTime(); // Timestamp.toDate()
-        return new Date(v).getTime() || 0;                               // string / Date
-      };
-      data.sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt));
-      setRequests(data);
-      setLoading(false);
-    });
 
-    const qRooms = query(collection(db, 'rooms'));
-    const unsubRooms = onSnapshot(qRooms, (snapshot) => {
-      const r_data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setRoomsList(r_data);
-    });
+    const unsubRooms = subscribeResource(
+      'rooms',
+      () => api.get('/rooms'),
+      (r_data) => setRoomsList(r_data),
+      15000
+    );
 
-    const settingsUnsub = onSnapshot(doc(db, 'settings', 'system'), (doc) => {
-      if (doc.exists()) {
-        setIsRamadanMode(doc.data().isRamadanMode);
-      }
-    });
+    const settingsUnsub = subscribeResource(
+      'settings:system',
+      () => api.get('/settings/system'),
+      (data) => {
+        if (data) setIsRamadanMode(!!data.isRamadanMode);
+      },
+      15000
+    );
 
-    return () => { unsubBookings(); unsubRooms(); settingsUnsub(); }
+    return () => { unsubBookings(); unsubRooms(); settingsUnsub(); };
   }, []);
 
   // Safe date formatter — handles Firestore Timestamp, JS Date, string, or null
@@ -96,15 +83,12 @@ export default function AdminRequests() {
     setIsApproveModalOpen(true);
     
     try {
-      const qOverlap = query(
-        collection(db, 'bookings'),
-        where('date', '==', req.date),
-        where('timeFrom', '==', req.timeFrom),
-        where('status', 'in', ['approved', 'awaiting_manager_final'])
+      const dateBookings = await api.get(
+        `/bookings?date=${encodeURIComponent(req.date)}&status=approved,awaiting_manager_final`
       );
-      
-      const overlapSnap = await getDocs(qOverlap);
-      const occupiedRoomIds = overlapSnap.docs.map(d => d.data().roomId);
+      const occupiedRoomIds = dateBookings
+        .filter((d) => d.timeFrom === req.timeFrom)
+        .map((d) => d.roomId);
       
       // Filter out occupied rooms and globally unavailable rooms
       let freeRooms = roomsList.filter(r => !occupiedRoomIds.includes(r.id) && r.status !== 'unavailable');
@@ -139,37 +123,35 @@ export default function AdminRequests() {
       const isMulti = approveSelectedRequest.roomType === 'multi';
       const targetStatus = isMulti ? 'awaiting_manager_final' : 'approved';
 
-      const bookingRef = doc(db, 'bookings', approveSelectedRequest.id);
-      await updateDoc(bookingRef, {
+      await api.patch(`/bookings/${encodeURIComponent(approveSelectedRequest.id)}`, {
         status: targetStatus,
-        roomId: approveRoomId, // Assign new room if modified
-        priority: approvePriority, // Set priority
-        adminApprovedAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
+        roomId: approveRoomId,
+        priority: approvePriority,
+        adminApprovedAt: new Date().toISOString()
       });
 
       if (isMulti) {
-        const managersQuery = query(collection(db, 'users'), where('role', '==', 'branch_manager'));
-        const managersSnap = await getDocs(managersQuery);
+        const managers = await api.get('/users?role=branch_manager');
         
-        const notifyTasks = managersSnap.docs.map(mDoc => 
-          addDoc(collection(db, 'notifications'), {
+        const notifyTasks = managers.map(mDoc => 
+          api.post('/notifications', {
             userId: mDoc.id,
             title: 'اعتماد نهائي مطلوب',
             message: `هناك طلب حجز قاعة متعددة الأغراض (${approveRoomId}) بانتظار اعتمادك النهائي`,
             type: 'manager_action',
             bookingId: approveSelectedRequest.id,
-            isRead: false,
-            createdAt: serverTimestamp()
+            isRead: false
           })
         );
         
         await Promise.all(notifyTasks);
+        emitDataChange('notifications');
         showAlert('تمت الموافقة وتخصيص القاعة وتوجيه الطلب لمدير الفرع للاعتماد النهائي', 'success');
       } else {
         showAlert('تم قبول الحجز وتخصيص القاعة بنجاح', 'success');
       }
       
+      emitDataChange('bookings');
       setIsApproveModalOpen(false);
       setApproveSelectedRequest(null);
     } catch (e) {
@@ -186,8 +168,6 @@ export default function AdminRequests() {
   const submitReject = async () => {
     if (!selectedRequest) return;
     try {
-      const bookingRef = doc(db, 'bookings', selectedRequest.id);
-      
       const suggestedSlot = suggestedSlotIndex !== '' ? currentSlots[suggestedSlotIndex] : null;
       
       const updateData = {
@@ -197,11 +177,10 @@ export default function AdminRequests() {
         suggestedDate,
         suggestedTimeFrom: suggestedSlot?.from || '',
         suggestedTimeTo: suggestedSlot?.to || '',
-        suggestedSlotLabel: suggestedSlot?.label || '',
-        updatedAt: serverTimestamp()
+        suggestedSlotLabel: suggestedSlot?.label || ''
       };
       
-      await updateDoc(bookingRef, updateData);
+      await api.patch(`/bookings/${encodeURIComponent(selectedRequest.id)}`, updateData);
 
       let suggestionText = '';
       if (suggestedRoomId || suggestedDate || suggestedSlot) {
@@ -212,15 +191,17 @@ export default function AdminRequests() {
       }
 
       // Employee VIP Notification for Rejection
-      await addDoc(collection(db, 'notifications'), {
+      await api.post('/notifications', {
         userId: selectedRequest.userId,
         title: 'تم رفض طلبك / يتطلب تعديل',
         message: `تم رفض الحجز لأن القاعة أو الوقت غير متاح. السبب: ${rejectReason || 'غير محدد'}.${suggestionText}`,
         type: 'rejection_alert',
         bookingId: selectedRequest.id,
-        isRead: false,
-        createdAt: serverTimestamp()
+        isRead: false
       });
+
+      emitDataChange('bookings');
+      emitDataChange('notifications');
 
       setIsRejectModalOpen(false);
       setSelectedRequest(null);

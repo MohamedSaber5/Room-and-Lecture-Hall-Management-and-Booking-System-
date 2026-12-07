@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { db } from '../firebase';
-import { collection, query, getDocs } from 'firebase/firestore';
+import { api } from '../services/api';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { 
@@ -31,11 +30,12 @@ export default function AdminStatistics() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const bookingsSnap = await getDocs(query(collection(db, 'bookings')));
-        const roomsSnap = await getDocs(query(collection(db, 'rooms')));
-        
-        setBookings(bookingsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-        setRooms(roomsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+        const [bookingsData, roomsData] = await Promise.all([
+          api.get('/bookings'),
+          api.get('/rooms'),
+        ]);
+        setBookings(bookingsData);
+        setRooms(roomsData);
         setLoading(false);
       } catch (error) {
         console.error("Error fetching stats data:", error);

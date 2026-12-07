@@ -1,14 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { db } from '../firebase';
-import { 
-  collection, 
-  query, 
-  where, 
-  onSnapshot, 
-  orderBy 
-} from 'firebase/firestore';
+import { api, subscribeResource } from '../services/api';
 
 export default function UserDashboard({ title }) {
   const { currentUser, userData } = useAuth();
@@ -19,26 +12,20 @@ export default function UserDashboard({ title }) {
   useEffect(() => {
     if (!currentUser) return;
 
-    const q = query(
-      collection(db, 'bookings'),
-      where('userId', '==', currentUser.uid)
+    const unsubscribe = subscribeResource(
+      'bookings',
+      () => api.get(`/bookings?userId=${encodeURIComponent(currentUser.uid)}`),
+      (data) => {
+        const sorted = [...data].sort((a, b) => {
+          const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+          const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+          return timeB - timeA;
+        });
+        setBookings(sorted);
+        setLoading(false);
+      },
+      8000
     );
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
-      
-      data.sort((a, b) => {
-        const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
-        const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
-        return timeB - timeA;
-      });
-      
-      setBookings(data);
-      setLoading(false);
-    });
 
     return () => unsubscribe();
   }, [currentUser]);

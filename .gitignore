@@ -36,6 +36,10 @@ service-account.json
 hs_err_pid*.log
 replay_pid*.log
 
+# Environment secrets
+.env
+server/.env
+
 # ── Java / Maven ──────────────────────────────────────────────
 # Maven build output — NEVER commit target/
 SRD-DESKTOP/target/
@@ -48,3 +52,7 @@ service-account.json
 # JVM crash logs
 hs_err_pid*.log
 replay_pid*.log
+
+# Environment secrets
+.env
+server/.env

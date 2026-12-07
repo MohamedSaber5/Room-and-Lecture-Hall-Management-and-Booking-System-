@@ -1,16 +1,5 @@
 import { useState, useEffect } from 'react';
-import { db } from '../../firebase';
-import { 
-  collection, 
-  getDocs, 
-  query, 
-  where, 
-  doc, 
-  updateDoc, 
-  addDoc,
-  serverTimestamp,
-  onSnapshot
-} from 'firebase/firestore';
+import { api, emitDataChange, subscribeResource } from '../../services/api';
 import { getHourOptions } from '../../hooks/useBookingForm';
 
 const REGULAR_SLOTS = [
@@ -71,18 +60,20 @@ export default function EditBookingModal({ booking, isOpen, onClose, onUpdate })
     }
 
     const fetchRooms = async () => {
-      const q = query(collection(db, 'rooms'), where('type', '==', 'multi'));
-      const snap = await getDocs(q);
-      setRooms(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      const data = await api.get('/rooms?type=multi');
+      setRooms(data);
     };
     fetchRooms();
 
     // 3. Listen to system settings (Ramadan Mode)
-    const settingsUnsubscribe = onSnapshot(doc(db, 'settings', 'system'), (doc) => {
-      if (doc.exists()) {
-        setIsRamadanMode(doc.data().isRamadanMode);
-      }
-    });
+    const settingsUnsubscribe = subscribeResource(
+      'settings:system',
+      () => api.get('/settings/system'),
+      (data) => {
+        if (data) setIsRamadanMode(!!data.isRamadanMode);
+      },
+      15000
+    );
 
     return () => settingsUnsubscribe();
   }, [booking]);
@@ -113,39 +104,37 @@ export default function EditBookingModal({ booking, isOpen, onClose, onUpdate })
 
     setLoading(true);
     try {
-      const bookingRef = doc(db, 'bookings', booking.id);
-      
       // 1. Update the booking
-      await updateDoc(bookingRef, {
+      await api.patch(`/bookings/${encodeURIComponent(booking.id)}`, {
         ...formData,
         modifiedBy: 'branch_manager',
-        modifiedAt: serverTimestamp()
+        modifiedAt: new Date().toISOString()
       });
 
       // 2. Create notification for the user
-      await addDoc(collection(db, 'notifications'), {
+      await api.post('/notifications', {
         userId: booking.userId,
         title: 'تعديل على حجز القاعة',
         message: `تم إجراء تعديل على حجز القاعة (${formData.roomId}) الخاص بك من قبل مدير الفرع.`,
         bookingId: booking.id,
         type: 'system_alert',
-        isRead: false,
-        createdAt: serverTimestamp()
+        isRead: false
       });
 
       // 3. Create VIP notification for admin
-      const qAdmins = query(collection(db, 'users'), where('role', 'in', ['admin', 'super_admin'])); // support admin roles
-      const adminsSnap = await getDocs(qAdmins);
-      const notifyTasks = adminsSnap.docs.map(aDoc => addDoc(collection(db, 'notifications'), {
+      const admins = await api.get('/users?roles=admin,super_admin');
+      const notifyTasks = admins.map(aDoc => api.post('/notifications', {
            userId: aDoc.id,
            title: 'تعديل على حجز متعدد الإغراض',
            message: `قام مدير الفرع بتعديل بيانات حجز القاعة (${formData.roomId}) الخاص بـ ${booking.responsibleName}`,
            type: 'vip_alert',
            bookingId: booking.id,
-           isRead: false,
-           createdAt: serverTimestamp()
+           isRead: false
       }));
       await Promise.all(notifyTasks);
+
+      emitDataChange('bookings');
+      emitDataChange('notifications');
 
       alert('تم تعديل الحجز وإرسال إشعار للمسؤول');
       onUpdate();

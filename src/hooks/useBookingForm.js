@@ -1,8 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { db } from '../firebase';
-import { collection, getDocs, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc } from 'firebase/firestore';
+import { api, emitDataChange, subscribeResource } from '../services/api';
 import { formatTime } from '../utils/timeUtils';
 
 export const REGULAR_SLOTS = [
@@ -79,9 +78,7 @@ export function useBookingForm({ showAlert } = {}) {
   useEffect(() => {
     const fetchRooms = async () => {
       try {
-        const q = query(collection(db, 'rooms'));
-        const querySnapshot = await getDocs(q);
-        const roomsData = querySnapshot.docs.map(doc => ({ ...doc.data() }));
+        const roomsData = await api.get('/rooms');
         setRooms(roomsData);
 
         setFormData(prev => {
@@ -114,11 +111,16 @@ export function useBookingForm({ showAlert } = {}) {
     const minAllowed = new Date(today.getTime() + hoursToAdd * 60 * 60 * 1000);
     setMinDate(minAllowed.toISOString().split('T')[0]);
 
-    const settingsUnsubscribe = onSnapshot(doc(db, 'settings', 'system'), (docSnapshot) => {
-      if (docSnapshot.exists()) {
-        setIsRamadanMode(docSnapshot.data().isRamadanMode);
-      }
-    });
+    const settingsUnsubscribe = subscribeResource(
+      'settings:system',
+      () => api.get('/settings/system'),
+      (data) => {
+        if (data && typeof data.isRamadanMode === 'boolean') {
+          setIsRamadanMode(data.isRamadanMode);
+        }
+      },
+      15000
+    );
 
     return () => settingsUnsubscribe();
   }, [userRole]);
@@ -222,7 +224,7 @@ export function useBookingForm({ showAlert } = {}) {
     }
 
     try {
-      await addDoc(collection(db, 'bookings'), {
+      await api.post('/bookings', {
         roomId: formData.roomId,
         roomType: formData.roomType,
         date: formData.date,
@@ -245,18 +247,18 @@ export function useBookingForm({ showAlert } = {}) {
         userName: currentUser.displayName || 'مستخدم',
         userRole: userRole,
         college: userData?.collegeName || '',
-        status: userRole === 'admin' ? 'awaiting_manager_final' : 'pending',
-        createdAt: serverTimestamp()
+        status: userRole === 'admin' ? 'awaiting_manager_final' : 'pending'
       });
+      emitDataChange('bookings');
 
       if (userRole === 'secretary' || userRole === 'temp_admin') {
-         await addDoc(collection(db, 'audit_logs'), {
+         await api.post('/audit-logs', {
            actionBy: currentUser.email,
            actionByName: currentUser.displayName || 'مستخدم',
            actionType: 'REQUEST_BOOKING',
-           details: `قام بإنشاء طلب حجز للقاعة (${formData.roomId}) بتاريخ ${formData.date}`,
-           timestamp: serverTimestamp()
+           details: `قام بإنشاء طلب حجز للقاعة (${formData.roomId}) بتاريخ ${formData.date}`
          });
+         emitDataChange('audit_logs');
       }
 
       _showAlert('تم إرسال الطلب بنجاح وهو الآن بانتظار الموافقة', 'success');

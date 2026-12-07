@@ -1,18 +1,5 @@
 import { useState, useEffect } from 'react';
-import { db } from '../firebase';
-import { 
-  collection, 
-  query, 
-  where, 
-  onSnapshot, 
-  doc, 
-  updateDoc, 
-  serverTimestamp,
-  getDocs,
-  orderBy,
-  addDoc,
-  setDoc
-} from 'firebase/firestore';
+import { api, emitDataChange, subscribeResource } from '../services/api';
 import { useNavigate } from 'react-router-dom';
 import EditBookingModal from '../components/bookings/EditBookingModal';
 import { usePopup } from '../contexts/PopupContext';
@@ -33,54 +20,57 @@ export default function BranchManagerDashboard() {
   useEffect(() => {
     // 1. Fetch multi-purpose rooms metadata once
     const fetchRooms = async () => {
-      const qRooms = query(collection(db, 'rooms'), where('type', '==', 'multi'));
-      const snap = await getDocs(qRooms);
-      const roomsMap = {};
-      snap.docs.forEach(d => {
-        roomsMap[d.id] = d.data();
-      });
-      setRooms(roomsMap);
+      try {
+        const list = await api.get('/rooms?type=multi');
+        const roomsMap = {};
+        list.forEach(d => {
+          roomsMap[d.id] = d;
+        });
+        setRooms(roomsMap);
+      } catch (e) {
+        console.error(e);
+      }
     };
     fetchRooms();
 
     // 2. Listen to pending multi-purpose bookings
-    const q = query(
-      collection(db, 'bookings'), 
-      where('roomType', '==', 'multi'),
-      where('status', '==', 'awaiting_manager_final')
+    const unsubscribe = subscribeResource(
+      'bookings',
+      () => api.get('/bookings?roomType=multi&status=awaiting_manager_final'),
+      (data) => {
+        const sorted = [...data].sort((a, b) => {
+          const aIsUrgent = a.priority === 'urgent' || a.isUrgent === true;
+          const bIsUrgent = b.priority === 'urgent' || b.isUrgent === true;
+          if (aIsUrgent && !bIsUrgent) return -1;
+          if (!aIsUrgent && bIsUrgent) return 1;
+          const tA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+          const tB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+          return tB - tA;
+        });
+        setRequests(sorted);
+        setLoading(false);
+      },
+      8000
     );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
-      // Sort: Urgent first, then by date (newest first)
-      data.sort((a, b) => {
-         const aIsUrgent = a.priority === 'urgent' || a.isUrgent === true;
-         const bIsUrgent = b.priority === 'urgent' || b.isUrgent === true;
-         if (aIsUrgent && !bIsUrgent) return -1;
-         if (!aIsUrgent && bIsUrgent) return 1;
-         return (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0);
-      });
-      setRequests(data);
-      setLoading(false);
-    });
-
     // 3. Listen to system settings (Ramadan Mode)
-    const settingsUnsubscribe = onSnapshot(doc(db, 'settings', 'system'), (doc) => {
-      if (doc.exists()) {
-        setIsRamadanMode(doc.data().isRamadanMode);
-      }
-      setIsSettingsLoading(false);
-    });
+    const settingsUnsubscribe = subscribeResource(
+      'settings:system',
+      () => api.get('/settings/system'),
+      (data) => {
+        if (data) setIsRamadanMode(!!data.isRamadanMode);
+        setIsSettingsLoading(false);
+      },
+      15000
+    );
 
     // 4. Fetch Audit Logs for activity tracking
-    const qAudit = query(collection(db, 'audit_logs'), orderBy('timestamp', 'desc'));
-    const auditUnsubscribe = onSnapshot(qAudit, (snapshot) => {
-      const logs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setAuditLogs(logs);
-    });
+    const auditUnsubscribe = subscribeResource(
+      'audit_logs',
+      () => api.get('/audit-logs'),
+      (logs) => setAuditLogs(logs),
+      10000
+    );
 
     return () => {
       unsubscribe();
@@ -92,8 +82,8 @@ export default function BranchManagerDashboard() {
   const toggleRamadanMode = async () => {
     try {
       const newMode = !isRamadanMode;
-      const docRef = doc(db, 'settings', 'system');
-      await setDoc(docRef, { isRamadanMode: newMode }, { merge: true });
+      await api.patch('/settings/system', { isRamadanMode: newMode });
+      emitDataChange('settings:system');
       showAlert(newMode ? 'تم تفعيل وضع رمضان للنظام بالكامل' : 'تم العودة للمواعيد العادية', 'success');
     } catch (e) {
       console.error(e);
@@ -104,26 +94,26 @@ export default function BranchManagerDashboard() {
   const handleApprove = async (id) => {
     showConfirm('هل أنت متأكد من اعتماد هذا الحجز؟', async () => {
       try {
-        const docRef = doc(db, 'bookings', id);
-        await updateDoc(docRef, {
+        await api.patch(`/bookings/${encodeURIComponent(id)}`, {
           status: 'approved',
-          branchApprovedAt: serverTimestamp()
+          branchApprovedAt: new Date().toISOString()
         });
 
         // VIP Admin Notification
-        const qAdmins = query(collection(db, 'users'), where('role', 'in', ['admin', 'super_admin'])); // support for admin role
-        const adminsSnap = await getDocs(qAdmins);
+        const admins = await api.get('/users?roles=admin,super_admin');
         const bookingInfo = requests.find(r => r.id === id);
-        const notifyTasks = adminsSnap.docs.map(aDoc => addDoc(collection(db, 'notifications'), {
+        const notifyTasks = admins.map(aDoc => api.post('/notifications', {
              userId: aDoc.id,
              title: 'تأكيد حجز متعدد الأغراض',
              message: `قام مدير الفرع بالموافقة النهائية على حجز القاعة (${bookingInfo?.roomId || id}) الخاص بـ ${bookingInfo?.responsibleName || ''}`,
              type: 'vip_alert',
              bookingId: id,
-             isRead: false,
-             createdAt: serverTimestamp()
+             isRead: false
         }));
         await Promise.all(notifyTasks);
+
+        emitDataChange('bookings');
+        emitDataChange('notifications');
 
         showAlert('تم منح الاعتماد النهائي للطلب بنجاح', 'success');
       } catch (e) {
