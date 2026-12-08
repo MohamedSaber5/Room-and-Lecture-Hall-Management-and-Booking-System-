@@ -80,51 +80,11 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// POST /api/auth/register
-router.post('/register', async (req, res) => {
-  try {
-    const { name, employeeId, role, password } = req.body || {};
-    if (!name || !employeeId || !password) {
-      return res.status(400).json({ error: 'يرجى ملء جميع الحقول المطلوبة' });
-    }
-
-    const db = getDB();
-    const trimmedId = String(employeeId).trim();
-    const email = trimmedId.includes('@') ? trimmedId.toLowerCase() : `${trimmedId.toLowerCase()}@aast.edu`;
-    const escapedId = trimmedId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-    const existing = await db.collection('users').findOne({
-      $or: [
-        { employeeId: { $regex: `^${escapedId}$`, $options: 'i' } },
-        { email },
-      ],
-    });
-
-    if (existing) {
-      return res.status(409).json({ code: 'auth/email-already-in-use', error: 'الرقم الوظيفي مسجل مسبقاً' });
-    }
-
-    const id = crypto.randomUUID();
-    const passwordHash = await bcrypt.hash(String(password), 10);
-    const newDoc = {
-      _id: id,
-      displayName: String(name).trim(),
-      employeeId: trimmedId,
-      email,
-      role: role || 'employee',
-      passwordHash,
-      createdAt: new Date().toISOString(),
-    };
-
-    await db.collection('users').insertOne(newDoc);
-    const user = sanitizeUser(newDoc);
-    const token = signToken(user);
-
-    res.status(201).json({ token, user });
-  } catch (err) {
-    console.error('Register error:', err);
-    res.status(500).json({ error: 'Internal server error' });
-  }
+// POST /api/auth/register — disabled for public self-signup
+router.post('/register', (req, res) => {
+  return res.status(403).json({
+    error: 'التسجيل الذاتي معطل. يتم إضافة الموظفين من خلال مسؤول النظام فقط.',
+  });
 });
 
 // GET /api/auth/me

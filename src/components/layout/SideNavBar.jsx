@@ -103,6 +103,10 @@ export default function SideNavBar({ isOpen, closeMenu }) {
               <span className="material-symbols-outlined ml-2" data-icon="calendar_month">calendar_month</span>
               <span>جدولة المحاضرات (Excel)</span>
             </NavLink>
+            <NavLink to="/admin/employees" className={getNavClass} onClick={closeMenu}>
+              <span className="material-symbols-outlined ml-2" data-icon="group_add">group_add</span>
+              <span>إدارة الموظفين</span>
+            </NavLink>
             {userRole === 'admin' && (
               <NavLink to="/admin/delegation" className={getNavClass} onClick={closeMenu}>
                 <span className="material-symbols-outlined ml-2" data-icon="manage_accounts">manage_accounts</span>

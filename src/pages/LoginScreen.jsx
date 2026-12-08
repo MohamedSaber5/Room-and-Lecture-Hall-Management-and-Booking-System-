@@ -1,8 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { api } from '../services/api';
-import { usePopup } from '../contexts/PopupContext';
 
 export default function LoginScreen() {
   const [employeeId, setEmployeeId] = useState('');
@@ -11,7 +9,6 @@ export default function LoginScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
   const { login, currentUser, userRole, loading } = useAuth();
-  const { showAlert } = usePopup();
 
   // Auto-redirect if already logged in
   useEffect(() => {
@@ -52,19 +49,6 @@ export default function LoginScreen() {
       } else {
         setError('رقم وظيفي أو كلمة مرور غير صحيحة');
       }
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleSeedUsers = async () => {
-    setIsLoading(true);
-    try {
-      await api.post('/auth/seed', {});
-      showAlert('تمت تهيئة مستخدمي الاختبار بنجاح', 'info');
-    } catch (e) {
-      console.warn('Seed failed:', e);
-      showAlert('تعذر تهيئة المستخدمين', 'error');
     } finally {
       setIsLoading(false);
     }
@@ -164,21 +148,6 @@ export default function LoginScreen() {
                   {isLoading ? 'جاري الدخول...' : 'تسجيل الدخول'}
                   {!isLoading && <span className="material-symbols-outlined rotate-180 text-xl">arrow_forward</span>}
                 </button>
-              </div>
-              
-              <div className="text-center mt-6 space-y-4">
-                <p className="text-on-surface-variant text-sm">
-                  ليس لديك حساب؟ <Link to="/register" className="text-primary font-bold hover:underline transition-all">إنشاء حساب جديد</Link>
-                </p>
-                <div className="pt-4 border-t border-surface-container-high">
-                  <button 
-                    type="button"
-                    onClick={handleSeedUsers} 
-                    className="text-[10px] text-on-surface-variant/40 hover:text-primary transition-colors"
-                  >
-                    تهيئة مستخدمي الاختبار (Dev Only)
-                  </button>
-                </div>
               </div>
             </form>
           </div>

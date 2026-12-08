@@ -19,9 +19,7 @@ export default function AdminRequests() {
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
-  const [suggestedRoomId, setSuggestedRoomId] = useState('');
   const [suggestedDate, setSuggestedDate] = useState('');
-  const [suggestedSlotIndex, setSuggestedSlotIndex] = useState('');
 
   // Approval State
   const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
@@ -168,27 +166,15 @@ export default function AdminRequests() {
   const submitReject = async () => {
     if (!selectedRequest) return;
     try {
-      const suggestedSlot = suggestedSlotIndex !== '' ? currentSlots[suggestedSlotIndex] : null;
-      
       const updateData = {
         status: 'rejected',
         rejectReason,
-        suggestedRoomId,
         suggestedDate,
-        suggestedTimeFrom: suggestedSlot?.from || '',
-        suggestedTimeTo: suggestedSlot?.to || '',
-        suggestedSlotLabel: suggestedSlot?.label || ''
       };
       
       await api.patch(`/bookings/${encodeURIComponent(selectedRequest.id)}`, updateData);
 
-      let suggestionText = '';
-      if (suggestedRoomId || suggestedDate || suggestedSlot) {
-        suggestionText = ' البديل المقترح: ';
-        suggestionText += suggestedRoomId ? `القاعة ${suggestedRoomId}` : '';
-        suggestionText += suggestedDate ? ` يوم ${suggestedDate}` : '';
-        suggestionText += suggestedSlot ? ` من ${suggestedSlot.from} إلى ${suggestedSlot.to}` : '';
-      }
+      const suggestionText = suggestedDate ? ` التاريخ البديل المقترح: ${suggestedDate}` : '';
 
       // Employee VIP Notification for Rejection
       await api.post('/notifications', {
@@ -206,10 +192,8 @@ export default function AdminRequests() {
       setIsRejectModalOpen(false);
       setSelectedRequest(null);
       setRejectReason('');
-      setSuggestedRoomId('');
       setSuggestedDate('');
-      setSuggestedSlotIndex('');
-      showAlert('تم إرسال الرفض وإشعار مقدم الطلب بالبدائل المقترحة', 'success');
+      showAlert('تم إرسال الرفض وإشعار مقدم الطلب', 'success');
     } catch (e) {
       console.error(e);
       showAlert('حدث خطأ أثناء إغلاق الطلب', 'error');
@@ -503,48 +487,14 @@ export default function AdminRequests() {
                 ></textarea>
               </div>
               
-              <div className="space-y-4 pt-4 border-t border-gray-100">
-                <h3 className="text-sm font-bold text-[#001e40]">غرفة أو موعد بديل مقترح (اختياري)</h3>
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                   <div className="space-y-2">
-                     <label className="block text-xs font-bold text-[#5a7698]">القاعة المقترحة</label>
-                     <select 
-                       value={suggestedRoomId}
-                       onChange={e => setSuggestedRoomId(e.target.value)}
-                       className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2 font-bold text-sm outline-none focus:ring-2 focus:ring-red-500 appearance-none"
-                     >
-                       <option value="">لا يوجد تغيير</option>
-                       {roomsList.filter(r => r.status !== 'unavailable').map(r => (
-                         <option key={r.id} value={r.id}>{r.roomNumber}</option>
-                       ))}
-                     </select>
-                   </div>
-                   
-                   <div className="space-y-2">
-                     <label className="block text-xs font-bold text-[#5a7698]">التاريخ المقترح</label>
-                     <input 
-                        type="date"
-                        value={suggestedDate}
-                        onChange={e => setSuggestedDate(e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2 text-right font-bold text-sm outline-none focus:ring-2 focus:ring-red-500"
-                     />
-                   </div>
-                   
-                   <div className="col-span-1 md:col-span-2 space-y-2">
-                     <label className="block text-xs font-bold text-[#5a7698]">الفترة الزمنية المقترحة</label>
-                     <select 
-                        value={suggestedSlotIndex}
-                        onChange={e => setSuggestedSlotIndex(e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2 font-bold text-sm outline-none focus:ring-2 focus:ring-red-500 appearance-none"
-                     >
-                        <option value="">لا يوجد تغيير</option>
-                        {currentSlots.map((s, idx) => (
-                          <option key={idx} value={idx}>{s.label}</option>
-                        ))}
-                     </select>
-                   </div>
-                </div>
+              <div className="space-y-2 pt-2">
+                <label className="block text-xs font-bold text-[#5a7698]">التاريخ المقترح (اختياري)</label>
+                <input 
+                  type="date"
+                  value={suggestedDate}
+                  onChange={e => setSuggestedDate(e.target.value)}
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-right font-bold text-sm outline-none focus:ring-2 focus:ring-red-500"
+                />
               </div>
 
               <div className="flex gap-4 mt-8 pt-6 border-t border-gray-100">

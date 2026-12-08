@@ -91,19 +91,17 @@ export default function GroupSchedule() {
     setDepartment(depts[0] || '');
   };
 
-  // Deduplicate recurring weekly instances into unique weekly schedule sessions
-  const matchedSessions = useMemo(() => {
+  const buildSessionsForGroup = (targetGroup) => {
     const normTargetCollege = normalizeCollege(college);
     const filtered = allBookings.filter((b) => {
       if (b.status === 'rejected' || b.status === 'cancelled') return false;
       const matchCollege = !b.college || normalizeCollege(b.college) === normTargetCollege;
       const matchDept = !b.department || b.department.trim() === department.trim();
       const matchPeriod = String(b.period || '') === String(period);
-      const matchGroup = String(b.group || '').toUpperCase() === String(group).toUpperCase();
+      const matchGroup = String(b.group || '').toUpperCase() === String(targetGroup).toUpperCase();
       return matchCollege && matchDept && matchPeriod && matchGroup && (b.courseName || b.purpose);
     });
 
-    // Deduplicate by day + startSlot + endSlot + courseCode + roomId
     const map = new Map();
     filtered.forEach((b) => {
       const dayAr = getDayFromDate(b.date);
@@ -114,7 +112,13 @@ export default function GroupSchedule() {
       }
     });
     return Array.from(map.values());
-  }, [allBookings, college, department, period, group]);
+  };
+
+  // Deduplicate recurring weekly instances into unique weekly schedule sessions
+  const matchedSessions = useMemo(
+    () => buildSessionsForGroup(group),
+    [allBookings, college, department, period, group]
+  );
 
   const getCellSessions = (dayAr, block) => {
     return matchedSessions.filter((s) => {
@@ -174,12 +178,8 @@ export default function GroupSchedule() {
     }
   };
 
-  const handleExportExcel = () => {
-    if (matchedSessions.length === 0) {
-      showAlert('لا توجد محاضرات لتصديرها.', 'warning');
-      return;
-    }
-    const rows = matchedSessions.map((s) => ({
+  const sessionsToSheet = (sessions) => {
+    const rows = sessions.map((s) => ({
       'اليوم': s.dayAr,
       'من': formatTime(s.timeFrom),
       'إلى': formatTime(s.timeTo),
@@ -187,14 +187,44 @@ export default function GroupSchedule() {
       'كود المادة': s.courseCode || '',
       'النوع': s.lectureType === 'section' ? 'سكشن' : 'محاضرة',
       'القاعة': s.roomId,
-      'المحاضر': s.lecturerName || s.responsibleName || '',
+      'المحاضر': s.lecturerName && !['lecture', 'section'].includes(s.lecturerName.trim().toLowerCase()) ? s.lecturerName : (s.responsibleName && !['lecture', 'section'].includes(s.responsibleName.trim().toLowerCase()) ? s.responsibleName : ''),
       'كل أسبوعين': s.isBiWeekly || s.biWeekly ? 'نعم' : 'لا',
     }));
     const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [{ wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 38 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 24 }, { wch: 12 }];
+    return ws;
+  };
+
+  const handleExportExcel = () => {
+    if (matchedSessions.length === 0) {
+      showAlert('لا توجد محاضرات لتصديرها.', 'warning');
+      return;
+    }
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, `Group_${group}`);
+    XLSX.utils.book_append_sheet(wb, sessionsToSheet(matchedSessions), `Group_${group}`);
     XLSX.writeFile(wb, `Schedule_${department}_P${period}_Group_${group}.xlsx`);
     showAlert('تم تصدير جدول الجروب إلى ملف Excel بنجاح', 'success');
+  };
+
+  const handleExportAllGroupsExcel = () => {
+    const wb = XLSX.utils.book_new();
+    let exportedCount = 0;
+
+    GROUPS.forEach((g) => {
+      const sessions = buildSessionsForGroup(g);
+      if (sessions.length > 0) {
+        XLSX.utils.book_append_sheet(wb, sessionsToSheet(sessions), `Group_${g}`);
+        exportedCount++;
+      }
+    });
+
+    if (exportedCount === 0) {
+      showAlert('لا توجد محاضرات مجدولة لأي جروب في هذه الفترة.', 'warning');
+      return;
+    }
+
+    XLSX.writeFile(wb, `Schedule_${department}_P${period}_All_Groups.xlsx`);
+    showAlert(`تم تصدير ${exportedCount} شيت (شيت لكل جروب) في ملف Excel واحد بنجاح!`, 'success');
   };
 
   return (
@@ -219,10 +249,18 @@ export default function GroupSchedule() {
           <button
             onClick={handleExportExcel}
             disabled={matchedSessions.length === 0}
-            className="px-5 py-2.5 rounded-xl bg-white border-2 border-emerald-600/30 text-emerald-700 font-bold hover:bg-emerald-50 transition-all flex items-center gap-2 shadow-sm disabled:opacity-40"
+            className="px-4 py-2.5 rounded-xl bg-white border-2 border-emerald-600/30 text-emerald-700 font-bold hover:bg-emerald-50 transition-all flex items-center gap-2 shadow-sm disabled:opacity-40"
           >
             <span className="material-symbols-outlined text-xl">table_view</span>
-            تصدير Excel
+            تصدير Excel (الجروب)
+          </button>
+          <button
+            onClick={handleExportAllGroupsExcel}
+            disabled={loading || allBookings.length === 0}
+            className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 transition-all flex items-center gap-2 shadow-sm disabled:opacity-40"
+          >
+            <span className="material-symbols-outlined text-xl">library_books</span>
+            تصدير كل الجروبات (Excel)
           </button>
           <button
             onClick={handleExportPdf}

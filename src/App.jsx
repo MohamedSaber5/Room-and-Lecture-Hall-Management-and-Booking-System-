@@ -1,10 +1,9 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import DashboardLayout from './components/layout/DashboardLayout';
 import UserDashboard from './pages/UserDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminRequests from './pages/AdminRequests';
 import LoginScreen from './pages/LoginScreen';
-import RegisterScreen from './pages/RegisterScreen';
 import BookingForm from './pages/BookingForm';
 import NotificationsPage from './pages/NotificationsPage';
 import RoomManagement from './pages/RoomManagement';
@@ -17,6 +16,7 @@ import AdminDelegation from './pages/AdminDelegation';
 import BranchManagerLogs from './pages/BranchManagerLogs';
 import LectureScheduling from './pages/LectureScheduling';
 import GroupSchedule from './pages/GroupSchedule';
+import AdminEmployees from './pages/AdminEmployees';
 import { AuthProvider } from './contexts/AuthContext';
 import { PopupProvider } from './contexts/PopupContext';
 import RoleRouteGuard from './components/auth/RoleRouteGuard';
@@ -29,7 +29,7 @@ function App() {
           <Routes>
             <Route path="/" element={<LoginScreen />} />
             <Route path="/login" element={<LoginScreen />} />
-            <Route path="/register" element={<RegisterScreen />} />
+            <Route path="/register" element={<Navigate to="/login" replace />} />
             
             <Route element={<DashboardLayout />}>
               <Route path="/dashboard" element={
@@ -75,6 +75,11 @@ function App() {
               <Route path="/admin/delegation" element={
                 <RoleRouteGuard allowedRoles={['admin']}>
                   <AdminDelegation />
+                </RoleRouteGuard>
+              } />
+              <Route path="/admin/employees" element={
+                <RoleRouteGuard allowedRoles={['admin', 'temp_admin']}>
+                  <AdminEmployees />
                 </RoleRouteGuard>
               } />
               <Route path="/branch_manager" element={

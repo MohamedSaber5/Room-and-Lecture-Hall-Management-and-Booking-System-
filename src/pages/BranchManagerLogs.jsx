@@ -114,6 +114,36 @@ const ACTION_META = {
     borderAccent: 'border-r-slate-400',
     severity: 'normal',
   },
+  ADD_USER: {
+    label: 'إضافة موظف جديد',
+    category: 'permissions',
+    icon: 'person_add',
+    badgeBg: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    dotBg: 'bg-emerald-500',
+    iconBg: 'bg-emerald-50 text-emerald-600',
+    borderAccent: 'border-r-emerald-500',
+    severity: 'normal',
+  },
+  EDIT_USER: {
+    label: 'تعديل بيانات موظف',
+    category: 'permissions',
+    icon: 'manage_accounts',
+    badgeBg: 'bg-amber-100 text-amber-800 border-amber-200',
+    dotBg: 'bg-amber-500',
+    iconBg: 'bg-amber-50 text-amber-600',
+    borderAccent: 'border-r-amber-500',
+    severity: 'warning',
+  },
+  DELETE_USER: {
+    label: 'حذف حساب موظف',
+    category: 'permissions',
+    icon: 'person_remove',
+    badgeBg: 'bg-red-100 text-red-700 border-red-200',
+    dotBg: 'bg-red-500',
+    iconBg: 'bg-red-50 text-red-600',
+    borderAccent: 'border-r-red-500',
+    severity: 'critical',
+  },
 };
 
 const DEFAULT_META = {
