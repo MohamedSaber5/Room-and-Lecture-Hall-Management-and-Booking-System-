@@ -36,9 +36,13 @@ service-account.json
 hs_err_pid*.log
 replay_pid*.log
 
-# Environment secrets
+# Environment secrets & SSH keys
 .env
+**/.env
 server/.env
+web/server/.env
+scratch/
+*.pem
 
 # ── Java / Maven ──────────────────────────────────────────────
 # Maven build output — NEVER commit target/
@@ -53,6 +57,10 @@ service-account.json
 hs_err_pid*.log
 replay_pid*.log
 
-# Environment secrets
+# Environment secrets & SSH keys
 .env
+**/.env
 server/.env
+web/server/.env
+scratch/
+*.pem
