@@ -1,0 +1,11 @@
+﻿HTTP/1.1 403 Forbidden
+Server: nginx/1.24.0 (Ubuntu)
+Date: Wed, 16 Dec 2026 16:17:41 GMT
+Content-Type: application/json; charset=utf-8
+Content-Length: 83
+Connection: keep-alive
+X-Powered-By: Express
+Access-Control-Allow-Origin: *
+ETag: W/"53-nvCBDvczluz9qovSalef8ClHF5M"
+
+{"error":"غير مصرح: هذه العملية لمسؤول النظام فقط"}

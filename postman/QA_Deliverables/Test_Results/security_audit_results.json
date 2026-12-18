@@ -1,0 +1,90 @@
+{
+  "checks": [
+    {
+      "id": "SEC-01 (/api/users)",
+      "expected": 401,
+      "actual": 401,
+      "pass": true
+    },
+    {
+      "id": "SEC-01 (/api/rooms)",
+      "expected": 401,
+      "actual": 401,
+      "pass": true
+    },
+    {
+      "id": "SEC-01 (/api/bookings)",
+      "expected": 401,
+      "actual": 401,
+      "pass": true
+    },
+    {
+      "id": "SEC-01 (/api/notifications)",
+      "expected": 401,
+      "actual": 401,
+      "pass": true
+    },
+    {
+      "id": "SEC-01 (/api/audit-logs)",
+      "expected": 401,
+      "actual": 401,
+      "pass": true
+    },
+    {
+      "id": "SEC-01 (/api/auth/me)",
+      "expected": 401,
+      "actual": 401,
+      "pass": true
+    },
+    {
+      "id": "SEC-02 (POST /api/users as Employee)",
+      "expected": 403,
+      "actual": 403,
+      "pass": true
+    },
+    {
+      "id": "SEC-02 (DELETE /api/users/12345 as Employee)",
+      "expected": 403,
+      "actual": 403,
+      "pass": true
+    },
+    {
+      "id": "SEC-02 (PATCH /api/settings/system as Employee)",
+      "expected": 403,
+      "actual": 200,
+      "pass": false
+    },
+    {
+      "id": "SEC-02 (POST /api/rooms as Employee)",
+      "expected": 403,
+      "actual": 201,
+      "pass": false
+    },
+    {
+      "id": "SEC-04a (NoSQL operator payload in login)",
+      "expected": "400/401 (Not 200)",
+      "actual": 401,
+      "pass": true
+    },
+    {
+      "id": "SEC-04b (XSS string in login employeeId)",
+      "expected": "400/401 (Not 500)",
+      "actual": 401,
+      "pass": true
+    },
+    {
+      "id": "SEC-05 (GET /api/auth/seed)",
+      "expected": "404/401/403",
+      "actual": 404,
+      "pass": true
+    }
+  ],
+  "headers": {
+    "Strict-Transport-Security": "MISSING",
+    "Content-Security-Policy": "MISSING",
+    "X-Frame-Options": "MISSING",
+    "X-Content-Type-Options": "MISSING",
+    "Referrer-Policy": "MISSING",
+    "X-Powered-By": "Express"
+  }
+}

@@ -1,0 +1,29 @@
+﻿Test Case ID,Category,Test Scenario,Preconditions,Test Steps,Test Data,Expected Result,Actual Result,Status
+QA-API-01,API,Health check endpoint returns ok,Server online,GET /api/health,None,HTTP 200 & status=ok,"HTTP 200 {""status"":""ok"",""database"":""aast_booking""} (1050.9 ms)",Pass
+QA-API-02,API,Employee login returns JWT token,Valid employee 12345,POST /api/auth/login,"employeeId=12345, password=111111",HTTP 200 & non-empty JWT,"HTTP 200 JWT len=263, role=employee (690.1 ms)",Pass
+QA-API-03,API,Login rejects invalid password,Account 12345 exists,POST /api/auth/login,"employeeId=12345, password=wrongpass999",HTTP 401 & no token,HTTP 401 auth/wrong-password (808.9 ms),Pass
+QA-API-04,API,Public self-registration is disabled,Server online,POST /api/auth/register,"employeeId=99999, password=123456",HTTP 403/404/410,HTTP 403 registration disabled (463.2 ms),Pass
+QA-API-05,API,Authenticated /me returns profile,Valid empToken,GET /api/auth/me,Bearer empToken,HTTP 200 & user profile,HTTP 200 employeeId=12345 (521.8 ms),Pass
+QA-API-06,API,Get rooms returns array,Valid empToken,GET /api/rooms,Bearer empToken,HTTP 200 & JSON array,HTTP 200 array of 17 rooms (518.2 ms),Pass
+QA-API-07,API,Non-existent room returns 404,Valid empToken,GET /api/rooms/nonexistent-qa-999,id=nonexistent-qa-999,HTTP 404 Not Found,"HTTP 404 {""error"":""Room not found""} (512.0 ms)",Pass
+QA-API-08,API,System settings returns Ramadan flag,Server online,GET /api/settings/system,None,HTTP 200 & boolean isRamadanMode,HTTP 200 isRamadanMode=false (494.2 ms),Pass
+QA-API-09,API,Employee blocked from creating users,Valid empToken,POST /api/users,role=employee payload,HTTP 403 Forbidden,HTTP 403 admin-only error (993.1 ms),Pass
+QA-API-10,API,Get bookings returns array,Valid empToken,GET /api/bookings,Bearer empToken,HTTP 200 & JSON array,HTTP 200 array of 637 bookings (1703.8 ms),Pass
+QA-LOAD-01,Load,25 concurrent users x 5 loops (125 req),JMeter_Test_Plan.jmx defined; Python runner used (JMeter CLI not installed),Run 25 threads x 5 loops on /api/health & /api/settings/system,"25 threads, 125 requests","0% error rate, avg < 1500ms","125 req in 3.823s, 32.7 req/s, 0% errors, avg=715.2ms, p95=1050.0ms",Pass
+QA-LOAD-02,Stress,50 concurrent users x 4 loops (200 req),Server online,Run 50 threads x 4 loops burst,"50 threads, 200 requests","0% error rate, stable throughput","200 req in 3.233s, 61.87 req/s, 0% errors, avg=727.2ms, p95=1140.8ms",Pass
+QA-PERF-01,Lighthouse,Accessibility & Best Practices audit,Chrome Lighthouse v13.8.0,Run lighthouse_audit on / (desktop),URL=https://aast-rooms.duckdns.org/,Scores >= 90,"Accessibility=100, Best Practices=100 (0 console errors)",Pass
+QA-PERF-02,Lighthouse,Core Web Vitals LCP and CLS trace,Chrome DevTools trace,Run performance_start_trace on / (1366x768),Desktop 1x CPU,"LCP < 2500ms, CLS < 0.1","LCP=230ms (TTFB=2ms), CLS=0.005/0.01",Pass
+QA-PERF-03,Lighthouse,SEO audit (meta description & robots.txt),Chrome Lighthouse v13.8.0,Inspect SEO category audits,URL=https://aast-rooms.duckdns.org/,SEO=100 with valid meta & robots.txt,SEO=83; failed meta-description & robots-txt (BUG-QA-04),Fail
+QA-SEC-01,Security,Unauthenticated requests blocked on 6 private routes,No token,"GET /api/users, rooms, bookings, notifications, audit-logs, auth/me",No Authorization header,All 6 return HTTP 401,All 6 returned HTTP 401,Pass
+QA-SEC-02,Security,Employee blocked from DELETE /api/users/12345,Employee JWT,DELETE /api/users/12345,Bearer empToken,HTTP 403 Forbidden,HTTP 403 Forbidden,Pass
+QA-SEC-03,Security,Employee blocked from PATCH /api/settings/system,Employee JWT,PATCH /api/settings/system,"{""isRamadanMode"":false}",HTTP 403 Forbidden,HTTP 200 OK - Employee can modify system settings (BUG-QA-01),Fail
+QA-SEC-04,Security,Employee blocked from POST /api/rooms,Employee JWT,POST /api/rooms,"{""id"":""QA-999"",""capacity"":30}",HTTP 403 Forbidden,HTTP 201 Created - Employee can create rooms (BUG-QA-02),Fail
+QA-SEC-05,Security,HTTP Security Headers check,HTTPS live site,Inspect response headers on / and /api/health,GET headers,"HSTS, CSP, X-Frame-Options, X-Content-Type-Options present",All 5 security headers MISSING; X-Powered-By: Express exposed (BUG-QA-03),Fail
+QA-SEC-06,Security,NoSQL operator injection & XSS string in login,Server online,"POST /api/auth/login with {""$ne"":null} and <script>alert(1)</script>",Safe negative payloads,"HTTP 400/401, no bypass, no 500","HTTP 401 for both, no auth bypass or crash",Pass
+QA-SEC-07,Security,Seed route GET exposure check,Server online,GET /api/auth/seed,No auth,Not 200 OK,HTTP 404,Pass
+QA-CB-01,Cross-Browser,Chrome Desktop (1366x768) layout & RTL,Google Chrome,"Open / at 1366x768, inspect RTL & console",1366x768,"Clean RTL render, 0 errors","Clean RTL layout, 0 console errors (chrome_desktop_login.png)",Pass
+QA-CB-02,Cross-Browser,Chrome Mobile (390x844) responsive layout,Google Chrome,"Open / at 390x844, inspect overflow",390x844,"No horizontal overflow, buttons usable","Clean mobile layout, no overflow (chrome_mobile_login.png)",Pass
+QA-CB-03,Cross-Browser,Edge Desktop (1366x768) layout & RTL,Microsoft Edge,Headless Edge screenshot at 1366x768,1366x768,Matches Chrome Desktop layout,Rendered cleanly (edge_desktop_login.png),Pass
+QA-CB-04,Cross-Browser,Edge Mobile (390x844) responsive layout,Microsoft Edge,Headless Edge screenshot at 390x844,390x844,Matches Chrome Mobile layout,Rendered cleanly (edge_mobile_login.png),Pass
+QA-CB-05,Cross-Browser,Firefox Desktop compatibility,Mozilla Firefox,Launch Firefox on /,1366x768,Clean render,Blocked: Mozilla Firefox is not installed in test environment,Blocked
+QA-CB-06,Cross-Browser,Firefox Mobile compatibility,Mozilla Firefox,Launch Firefox mobile viewport on /,390x844,Clean render,Blocked: Mozilla Firefox is not installed in test environment,Blocked

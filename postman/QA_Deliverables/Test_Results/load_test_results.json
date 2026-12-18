@@ -1,0 +1,13 @@
+{
+  "threads": 25,
+  "loops": 5,
+  "total_requests": 125,
+  "duration_sec": 3.823,
+  "throughput_rps": 32.7,
+  "error_count": 0,
+  "error_rate_pct": 0.0,
+  "min_ms": 455.9,
+  "avg_ms": 715.2,
+  "p95_ms": 1050.0,
+  "max_ms": 1078.6
+}

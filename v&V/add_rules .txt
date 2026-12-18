@@ -1,0 +1,60 @@
+: Project Deliverables & Submission Requirements
+
+التسليم النهائي يتكون من جزأين أساسيين:
+
+1. PDF Report: يحتوي على جميع المتطلبات والتفاصيل المطلوبة في ملف الـ Project Requirements.
+2. Jira Project: يحتوي على الـ Project Work بشكل منظم وباستخدام الـ Correct Jira Format.
+
+يرجى مراعاة الآتي:
+
+- Requirement Analysis:
+  
+  - الالتزام بنفس عدد الـ Requirements المذكور في ملف الـ Project.
+  - جميع الـ Requirements لازم تكون واضحة (Clear)، ومكتوبة بالصياغة الصحيحة (Well-Formed)، وقابلة للاختبار (Testable).
+
+- Black Box Testing:
+  
+  - استخدام Jira لإدارة الـ Test Cases.
+  - تنفيذ الـ Test Cases باستخدام Xray.
+  - ملاحظة: استخدام Xray لم يتم شرحه خلال السكاشن، لذلك مطلوب منكم التعرف عليه وتطبيقه بأنفسكم.
+
+- JUnit / Unit Testing:
+  
+  - لازم تكون الـ Unit Tests موجودة في الـ PDF Report مع الـ Screenshots المطلوبة.
+  - بالإضافة إلى ذلك، لازم تحضروا الـ Laptops الخاصة بكم أثناء التسليم، لأنني سأقوم بمراجعة وتشغيل الـ Unit Tests باستخدام JUnit عملياً على أجهزتكم.
+  - بالتالي، المراجعة هتكون من خلال الـ PDF Report ومن خلال الـ Actual Execution على الـ Laptop.
+
+- Agile Testing:
+  
+  - تنفيذ الـ Agile Testing Activities باستخدام Jira.
+  - إنشاء الـ Sprint Backlog والـ User Stories والـ Testing Tasks المطلوبة.
+  - توفير Screenshot واضحة للـ Sprint Board.
+  - سيتم مراجعة الـ Implementation على Jira، بالإضافة إلى وجود الـ Evidence والـ Screenshots داخل الـ PDF Report.
+
+- Bug Reporting:
+  
+  - لازم يكون عندكم 2 Valid Bugs على الأقل مسجلين على Jira.
+  - كل Bug لازم يحتوي على:
+    - Steps to Reproduce.
+    - Expected Result.
+    - Actual Result.
+    - Severity.
+    - Priority.
+    - Supporting Screenshots.
+  - جميع الـ Bugs لازم تكون موجودة على Jira بالتفاصيل المطلوبة، بالإضافة إلى توثيقها بنفس التفاصيل والـ Evidence داخل الـ PDF Report.
+
+ثالثاً: Final Submission Package
+
+قبل التسليم، تأكدوا من تجهيز جميع الملفات التالية:
+
+1. PDF Report شامل لجميع متطلبات المشروع.
+2. Jira Project Export.
+3. JUnit Source / Course Files.
+4. Coverage Evidence (Screenshots).
+5. Jira Project Link.
+
+Important Notes:
+
+- أي حاجة مطلوبة على Jira لازم تكون موجودة فعلياً على Jira، مش مجرد Screenshots في الـ Report.
+- أي Evidence مطلوب في الـ Report لازم يكون واضح وموجود بالفعل.
+- لازم تكونوا جاهزين لفتح الـ Jira Project وعرض الشغل، وتشغيل الـ JUnit Tests عملياً أثناء التسليم.
